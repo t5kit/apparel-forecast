@@ -1,0 +1,41 @@
+# --- Data & outputs: never commit (dataset licenses / no-weights policy) ---
+data/
+results/
+*.csv
+*.parquet
+*.xlsx
+*.zip
+
+# --- Model artifacts: weights are never published ---
+*.pkl
+*.joblib
+*.txt.model
+*.lgb
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+models_out/
+checkpoints/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+
+# --- Secrets ---
+.env
+.env.*
+kaggle.json
