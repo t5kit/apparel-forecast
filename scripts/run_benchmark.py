@@ -17,7 +17,7 @@ from pathlib import Path
 import pandas as pd
 
 from apparel_forecast.backtest import run
-from apparel_forecast.data import validate
+from apparel_forecast.data import SchemaError, load_csv, validate
 from apparel_forecast.data import visuelle2
 from apparel_forecast.data.synthetic import generate
 from apparel_forecast.models import (CategoryCurve, GlobalCurve, KNNAttributes, LevelShapeForecaster,
@@ -83,8 +83,12 @@ def main():
     elif args.data == "visuelle2":
         products, sales = visuelle2.load(args.root, level=args.level)
     else:
-        products = pd.read_csv(args.products, parse_dates=["release_date"])
-        sales = pd.read_csv(args.sales)
+        if not (args.products and args.sales):
+            ap.error("--data csv needs --products and --sales (format: see README, 'Your own data')")
+        try:
+            products, sales = load_csv(args.products, args.sales)
+        except SchemaError as e:
+            raise SystemExit(f"Input data problem:\n{e}\n\nSee README, 'Your own data'.")
     validate(products, sales)
 
     emb = None

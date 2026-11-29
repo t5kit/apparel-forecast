@@ -21,7 +21,7 @@ reproduction recipe and scores — never weights.
 pip install -e ".[dev]"            # add ".[image]" for image embeddings (torch, transformers, pillow)
 pytest -q
 python scripts/run_benchmark.py --data synthetic            # ~25 s
-python scripts/run_benchmark.py --data csv --products products.csv --sales sales.csv
+python scripts/run_benchmark.py --data csv --products products.csv --sales sales.csv   # format: "Your own data"
 ```
 
 VISUELLE 2.0 (after obtaining it from the authors; keep it under `data/`, which is gitignored):
@@ -57,6 +57,88 @@ VISUELLE 2.0 notes:
   must not use for test products. A real allocation plan may be passed as `n_shops`.
 * Image embeddings come from DINOv2-small (Apache-2.0 code and weights). The
   embedding table is derived from the data and stays in `data/`.
+
+## Your own data
+
+Export two CSV files (UTF-8, header row, comma-separated) and run:
+
+```bash
+python scripts/run_benchmark.py --data csv --products products.csv --sales sales.csv
+```
+
+**`products.csv`** — one row per product (style-colour):
+
+| column | required | meaning | example |
+|---|---|---|---|
+| `product_id` | yes | unique id; written the same way in both files (read as text, so `0012` stays `0012`) | `A0012` |
+| `category` | yes | product category | `dress` |
+| `color` | yes | colour | `navy` |
+| `fabric` | yes | main material | `cotton` |
+| `season` | yes | season label; one `year` and `season_type` per label | `SS24` |
+| `season_type` | yes | `SS` (spring/summer) or `AW` (autumn/winter) | `SS` |
+| `year` | yes | season year | `2024` |
+| `release_date` | yes | first selling day, `YYYY-MM-DD` | `2024-03-04` |
+| `launch_price` | yes | list price at launch (any currency) | `59.0` |
+| `n_shops` | no | planned number of stores from the **allocation plan made before launch**. Leave the column out if you only know it afterwards: an after-the-fact count leaks the outcome | `40` |
+
+**`sales.csv`** — one row per product and week since release:
+
+| column | required | meaning | example |
+|---|---|---|---|
+| `product_id` | yes | as in `products.csv` | `A0012` |
+| `week` | yes | 1 = the first 7 days from `release_date`, 2 = the next 7, ... | `1` |
+| `sales` | yes | units sold that week (no negatives: net returns out or clip to 0) | `37` |
+| `stock` | yes, may be empty | units on hand at the start of the week | `120` |
+| `price` | yes, may be empty | average selling price that week | `59.0` |
+| `discount` | yes, may be empty | markdown vs `launch_price`, 0–1 (`0.3` = 30% off) | `0` |
+| `stockout` | yes | `true`/`false` (or `1`/`0`): did it sell out that week? Write `false` if you do not track it | `false` |
+
+```text
+# products.csv
+product_id,category,color,fabric,season,season_type,year,release_date,launch_price
+A0012,dress,navy,cotton,SS24,SS,2024,2024-03-04,59.0
+
+# sales.csv
+product_id,week,sales,stock,price,discount,stockout
+A0012,1,37,120,59.0,0,false
+A0012,2,41,83,59.0,0,false
+A0012,3,42,42,59.0,0,true
+```
+
+Notes:
+* Include **at least 3 seasons** (2 to train on, 1 to test) and ideally ≥ 12 weeks
+  per product. Weeks with zero sales should be rows with `sales` = 0; missing weeks
+  are also treated as 0.
+* The column names are fixed; rename yours to match. `load_csv` checks everything
+  and lists each problem with a hint (e.g. a missing column, `stockout` = `maybe`,
+  a `discount` of `30` instead of `0.3`, ids found only in `sales.csv`).
+* In Python: `from apparel_forecast.data import load_csv; products, sales = load_csv("products.csv", "sales.csv")`.
+
+## Reading the results
+
+`run_benchmark.py` writes `results/summary.csv` (one row per task and model,
+averaged over test seasons) and `results/folds.csv` (one row per test season).
+
+| column | meaning | how to read it |
+|---|---|---|
+| `task` | `new_product`: forecast before launch. `so_fore`: after seeing weeks 1–2 | |
+| `WAPE` | weekly error: sum of \|actual − forecast\| / sum of actual | lower is better; 0.80 = weekly errors add up to 80% of sales. Apparel new products are hard: 0.7–0.9 is typical |
+| `WAPE_total` | same on each product's total over the horizon | the accuracy that matters for the initial buy |
+| `Bias` | (sum forecast − sum actual) / sum actual | + over-forecast (over-buy), − under-forecast; −0.20 = 20% low |
+| `MAE` | mean absolute weekly error in units | depends on your sales volume |
+| `Pinball90`, `Cover80` | quantile models only: q90 loss, and the share of weeks inside the q10–q90 band | `Cover80` should be close to 0.80 |
+| `…_vs_demand` | synthetic data only: scored against true (uncensored) demand | |
+| `sec` | fit + predict time in seconds | |
+
+How to judge a model: compare it with `category_curve` (category average curve)
+and `knn_attributes` (average of similar past products) on **the same task**.
+Those two are simple rules a planner could use by hand; a model is only worth
+using if it beats both, ideally on `WAPE_total` without a large `Bias`.
+
+`run_ordering.py` (synthetic / VISUELLE) scores initial buys instead:
+`profit_ratio` (profit / profit with perfect foresight, 1 = best), `lost_share`
+(demand not served), `leftover_share` (bought units left unsold) and
+`order_vs_demand` (total bought vs total demand), per cost `scenario`.
 
 ## Tasks
 
