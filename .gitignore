@@ -1,6 +1,6 @@
 # --- Data & outputs: never commit (dataset licenses / no-weights policy) ---
-data/
-results/
+/data/
+/results/
 *.csv
 *.parquet
 *.xlsx

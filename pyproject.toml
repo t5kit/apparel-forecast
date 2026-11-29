@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "apparel-forecast"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-source apparel demand forecasting benchmark (code only, no pretrained weights)"
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -13,6 +13,9 @@ dependencies = ["numpy", "pandas", "scikit-learn", "lightgbm", "tabulate"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+# image features: torch (BSD-3), transformers (Apache-2.0), pillow (HPND);
+# default backbone facebook/dinov2-small (Apache-2.0 code and weights)
+image = ["torch", "transformers", "pillow"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
